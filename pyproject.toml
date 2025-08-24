@@ -1,0 +1,21 @@
+[project]
+name = "pdf-signer"
+version = "0.1.0"
+description = "Simple web app to upload, fill, and sign PDFs"
+authors = ["Your Name <you@example.com>"]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0",
+    "pypdf>=5.0.0",
+    "pyHanko>=0.24.0",
+    "cryptography>=43.0.0",
+    "reportlab>=4.0.0"
+]
+
+[project.optional-dependencies]
+dev = [
+    "python-dotenv>=1.0.1"
+]
+
+

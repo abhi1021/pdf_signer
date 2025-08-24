@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>PDF Signer - Editor</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+      .panel { border: 1px solid #ddd; padding: 1rem; border-radius: 8px; height: 90vh; overflow: auto; }
+      label { display: block; margin-top: 0.5rem; font-weight: 600; }
+      input[type="text"] { width: 100%; padding: 0.4rem; }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; }
+      iframe { width: 100%; height: 100%; border: none; }
+      .muted { color: #666; font-size: 0.9rem; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <h2>Fields</h2>
+      <div id="fields"></div>
+      <div class="row">
+        <button id="btnFill">Fill PDF</button>
+        <button id="btnSign">Sign PDF</button>
+      </div>
+      <div class="muted" id="status"></div>
+    </div>
+    <div class="panel">
+      <h2>Preview</h2>
+      <iframe id="preview" src="/view/{{ filename }}"></iframe>
+    </div>
+
+    <script>
+      const filename = {{ filename|tojson }};
+      const fields = {{ fields|tojson }} || {};
+      const fieldsDiv = document.getElementById('fields');
+      const statusDiv = document.getElementById('status');
+      const preview = document.getElementById('preview');
+
+      function renderFields() {
+        if (!fields || Object.keys(fields).length === 0) {
+          fieldsDiv.innerHTML = '<p>No form fields detected. You can still sign the document.</p>';
+          return;
+        }
+        fieldsDiv.innerHTML = '';
+        for (const [k, v] of Object.entries(fields)) {
+          const label = document.createElement('label');
+          label.textContent = k;
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = v || '';
+          input.id = `fld_${k}`;
+          fieldsDiv.appendChild(label);
+          fieldsDiv.appendChild(input);
+        }
+      }
+
+      async function doFill() {
+        const values = {};
+        for (const [k] of Object.entries(fields)) {
+          const el = document.getElementById(`fld_${k}`);
+          if (el) values[k] = el.value;
+        }
+        statusDiv.textContent = 'Filling...';
+        const res = await fetch(`/fill/${encodeURIComponent(filename)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values }),
+        });
+        const data = await res.json();
+        if (data.filled) {
+          statusDiv.textContent = 'Filled OK: ' + data.filled;
+          preview.src = `/view/${data.filled}`;
+          window.currentFilled = data.filled;
+        } else {
+          statusDiv.textContent = 'Fill failed';
+        }
+      }
+
+      async function doSign() {
+        const target = window.currentFilled || filename;
+        statusDiv.textContent = 'Signing...';
+        const res = await fetch('/sign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: target }),
+        });
+        const data = await res.json();
+        if (data.signed) {
+          statusDiv.textContent = `Signed: ${data.signed} (valid: ${data.valid})`;
+          preview.src = `/view/${data.signed}`;
+        } else {
+          statusDiv.textContent = 'Sign failed';
+        }
+      }
+
+      document.getElementById('btnFill').addEventListener('click', doFill);
+      document.getElementById('btnSign').addEventListener('click', doSign);
+
+      renderFields();
+    </script>
+  </body>
+</html>
+
